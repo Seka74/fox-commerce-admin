@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة إدارة المتجر — FOX Commerce Admin</title>
+  <link rel="icon" href="./assets/fox-logo.jpg">
+  <link rel="stylesheet" href="./css/commerce.css">
+  <script src="./js/lucide.min.js"></script>
+  <script src="./js/commerce-cloud.js"></script>
+  <style>
+    .adm-login{max-width:400px;margin:80px auto;background:var(--surface);border:1px solid var(--border-strong);border-top:3px solid var(--accent);border-radius:10px;padding:28px;text-align:center;}
+    .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0;}
+    .kpi{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:15px;}
+    .kpi small{color:var(--text-muted);font-size:12px;display:block;}
+    .kpi strong{font-size:24px;font-weight:800;display:block;margin-top:4px;}
+    .tbl-wrap{background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow-x:auto;}
+    table{width:100%;border-collapse:collapse;font-size:13px;}
+    th,td{padding:11px 13px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;}
+    th{background:var(--surface-2);color:var(--text-muted);font-size:12px;}
+    .mini-inp{width:78px;padding:5px 8px;border-radius:5px;border:1px solid var(--border-strong);background:var(--bg);color:var(--text);font-family:'Plus Jakarta Sans',monospace;font-weight:700;}
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="./assets/fox-logo.jpg" alt="FOX" class="brand-logo">
+        <div>
+          <div class="brand-title"><span class="o">FOX</span> Commerce Admin</div>
+          <div class="brand-sub">لوحة إدارة المتجر السحابية المنفصلة (الطلبات • المنتجات • الكوبونات)</div>
+        </div>
+      </div>
+      <div class="nav-actions" id="adm-acts" style="display:none;">
+        <button type="button" class="btn btn-primary" onclick="refreshAll()">تحديث فوري</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="login-card" class="adm-login">
+      <img src="./assets/fox-logo.jpg" alt="FOX" style="width:54px;height:54px;border-radius:8px;margin-bottom:10px;">
+      <h2 style="margin-bottom:6px;">دخول إدارة المتجر</h2>
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:14px;">الرمز السري الافتراضي (<span class="num">1234</span>)</p>
+      <input id="pin" type="password" class="num" placeholder="••••" style="width:100%;padding:12px;border-radius:6px;border:1.5px solid var(--border-strong);background:var(--bg);color:var(--text);text-align:center;font-size:20px;letter-spacing:6px;margin-bottom:12px;" onkeydown="if(event.key==='Enter') doLogin()">
+      <button type="button" class="btn btn-primary" style="width:100%;padding:11px;" onclick="doLogin()">دخول</button>
+      <div id="lerr" style="color:var(--danger);font-size:12.5px;font-weight:700;margin-top:8px;"></div>
+    </div>
+
+    <div id="adm-app" style="display:none;padding-bottom:44px;">
+      <div class="kpis">
+        <div class="kpi"><small>إجمالي الطلبات</small><strong class="num" id="k-ord">0</strong></div>
+        <div class="kpi"><small>طلبات جديدة</small><strong class="num" style="color:var(--warning);" id="k-new">0</strong></div>
+        <div class="kpi"><small>إجمالي المبيعات</small><strong class="num" style="color:var(--success);" id="k-rev">0 ج.م</strong></div>
+        <div class="kpi"><small>عدد المنتجات</small><strong class="num" style="color:var(--teal);" id="k-prd">0</strong></div>
+      </div>
+
+      <div class="cat-tabs" style="padding-top:0;">
+        <button type="button" class="cat-tab active" id="tb-orders" onclick="goTab('orders')">الطلبات والشحن</button>
+        <button type="button" class="cat-tab" id="tb-products" onclick="goTab('products')">المنتجات والأسعار والمخزون</button>
+        <button type="button" class="cat-tab" id="tb-coupons" onclick="goTab('coupons')">كوبونات الخصم</button>
+      </div>
+
+      <section id="p-orders">
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>الكود</th><th>العميل</th><th>الواتساب</th><th>المحافظة</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>تحكم</th></tr></thead>
+            <tbody id="orders-tb"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="p-products" style="display:none;">
+        <div style="margin-bottom:12px;text-align:left;">
+          <button type="button" class="btn btn-primary" onclick="openAddProd()">+ إضافة منتج جديد</button>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>المنتج</th><th>القسم</th><th>السعر (ج.م)</th><th>المخزون</th><th>الحالة</th><th>إجراء</th></tr></thead>
+            <tbody id="prods-tb"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="p-coupons" style="display:none;">
+        <form onsubmit="addCoupon(event)" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <input id="cp-code" required placeholder="كود الخصم (مثال: SAVE20)" style="padding:9px 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);">
+          <select id="cp-type" style="padding:9px 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);">
+            <option value="percent">نسبة مئوية (%)</option>
+            <option value="fixed">مبلغ ثابت (ج.م)</option>
+          </select>
+          <input id="cp-val" type="number" required placeholder="القيمة" style="width:110px;padding:9px 12px;border-radius:6px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text);">
+          <button type="submit" class="btn btn-primary">إضافة الكوبون</button>
+        </form>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>الكود</th><th>النوع</th><th>القيمة</th><th>إجراء</th></tr></thead>
+            <tbody id="coupons-tb"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div class="modal-bg" id="m-bg" onclick="if(event.target===this) closeM()">
+    <div class="modal-box" id="m-body"></div>
+  </div>
+
+  <script>
+    let ORDERS = [], PRODUCTS = [], COUPONS = [];
+    const ST_LABELS = { new: 'طلب جديد', confirmed: 'تم التأكيد', shipped: 'مع شركة الشحن', delivered: 'تم التسليم', cancelled: 'ملغي' };
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    function closeM() { document.getElementById('m-bg').classList.remove('open'); }
+    function goTab(t) {
+      ['orders','products','coupons'].forEach(k => {
+        document.getElementById('p-' + k).style.display = k === t ? 'block' : 'none';
+        document.getElementById('tb-' + k).classList.toggle('active', k === t);
+      });
+    }
+
+    function doLogin() {
+      if (document.getElementById('pin').value.trim() !== window.FOX_COMMERCE_API.ADMIN_PIN) {
+        document.getElementById('lerr').textContent = 'الرمز غير صحيح'; return;
+      }
+      document.getElementById('login-card').style.display = 'none';
+      document.getElementById('adm-app').style.display = 'block';
+      document.getElementById('adm-acts').style.display = 'flex';
+      refreshAll();
+    }
+
+    async function refreshAll() {
+      const [o, p, c] = await Promise.all([
+        window.FOX_COMMERCE_API.getOrders(),
+        window.FOX_COMMERCE_API.getProducts(true),
+        window.FOX_COMMERCE_API.getCoupons(),
+      ]);
+      ORDERS = o; PRODUCTS = p; COUPONS = c;
+      document.getElementById('k-ord').textContent = o.length;
+      document.getElementById('k-new').textContent = o.filter(x => x.status === 'new').length;
+      document.getElementById('k-rev').textContent = o.filter(x => x.status !== 'cancelled').reduce((s, x) => s + Number(x.total || 0), 0) + ' ج.م';
+      document.getElementById('k-prd').textContent = p.length;
+      renderOrders(); renderProducts(); renderCoupons();
+    }
+
+    function renderOrders() {
+      document.getElementById('orders-tb').innerHTML = ORDERS.map(o => `
+        <tr>
+          <td class="num"><strong>${esc(o.order_code)}</strong></td>
+          <td>${esc(o.customer_name)}</td>
+          <td class="num">${esc(o.customer_phone)}</td>
+          <td>${esc(o.governorate)}</td>
+          <td class="num"><strong>${o.total} ج.م</strong></td>
+          <td>${esc(o.payment_method)}</td>
+          <td>
+            <select onchange="chgStatus('${esc(o.order_code)}',this.value)" style="padding:4px 8px;border-radius:5px;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);font-family:inherit;">
+              ${Object.entries(ST_LABELS).map(([k, v]) => `<option value="${k}" ${o.status===k?'selected':''}>${v}</option>`).join('')}
+            </select>
+          </td>
+          <td style="display:flex;gap:6px;">
+            <a target="_blank" href="https://wa.me/2${esc(o.customer_phone)}?text=${encodeURIComponent('مرحباً ' + o.customer_name + '، تحديث بخصوص طلبك ' + o.order_code + ' من متجر FOX Commerce')}" class="btn btn-wa" style="padding:4px 9px;font-size:12px;">واتساب</a>
+            <button type="button" class="btn btn-ghost" style="padding:4px 9px;font-size:12px;color:var(--danger);" onclick="delOrd('${esc(o.order_code)}')">حذف</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted);">لا توجد طلبات حتى الآن</td></tr>';
+    }
+
+    async function chgStatus(code, status) {
+      const o = ORDERS.find(x => x.order_code === code); if (!o) return;
+      o.status = status;
+      await window.FOX_COMMERCE_API.updateOrder(o);
+      refreshAll();
+    }
+    async function delOrd(code) { if (!confirm('حذف الطلب؟')) return; await window.FOX_COMMERCE_API.deleteOrder(code); refreshAll(); }
+
+    function renderProducts() {
+      document.getElementById('prods-tb').innerHTML = PRODUCTS.map(p => `
+        <tr>
+          <td><strong>${esc(p.name)}</strong></td>
+          <td>${esc(p.category)}</td>
+          <td><input type="number" class="mini-inp" id="pp-${esc(p.id)}" value="${p.price}"></td>
+          <td><input type="number" class="mini-inp" id="ps-${esc(p.id)}" value="${p.stock}"></td>
+          <td>${p.active !== 0 ? 'ظاهر' : 'مخفي'}</td>
+          <td style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-primary" style="padding:4px 10px;font-size:12px;" onclick="saveQuickProd('${esc(p.id)}',this)">حفظ</button>
+            <button type="button" class="btn btn-ghost" style="padding:4px 10px;font-size:12px;color:var(--danger);" onclick="delProd('${esc(p.id)}')">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function saveQuickProd(id, btn) {
+      const p = PRODUCTS.find(x => x.id === id); if (!p) return;
+      p.price = Number(document.getElementById('pp-' + id).value || 0);
+      p.stock = Number(document.getElementById('ps-' + id).value || 0);
+      await window.FOX_COMMERCE_API.saveProduct(p);
+      btn.textContent = 'تم ✓'; setTimeout(() => { btn.textContent = 'حفظ'; }, 1200);
+    }
+    async function delProd(id) { if (!confirm('حذف المنتج؟')) return; await window.FOX_COMMERCE_API.deleteProduct(id); refreshAll(); }
+
+    function openAddProd() {
+      document.getElementById('m-body').innerHTML = `
+        <h3 style="margin-bottom:12px;">إضافة منتج جديد للمتجر</h3>
+        <form onsubmit="submitNewProd(event)">
+          <div class="field"><label>اسم المنتج</label><input id="np-name" required></div>
+          <div class="field"><label>القسم</label>
+            <select id="np-cat"><option value="fashion">ملابس وأحذية</option><option value="watches">ساعات وشنط</option><option value="tech">إلكترونيات وسماعات</option><option value="bundles">عروض الباقات</option></select>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div class="field"><label>السعر</label><input id="np-price" type="number" required></div>
+            <div class="field"><label>قبل الخصم</label><input id="np-old" type="number" value="0"></div>
+            <div class="field"><label>المخزون</label><input id="np-stock" type="number" value="20"></div>
+          </div>
+          <div class="field"><label>المقاسات (مفصولة بفاصلة)</label><input id="np-sizes" value="M, L, XL"></div>
+          <div class="field"><label>رابط صورة المنتج (اختياري)</label><input id="np-img" placeholder="https://..."></div>
+          <div class="field"><label>وصف مختصر</label><textarea id="np-desc" rows="2"></textarea></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:11px;">حفظ ونشر المنتج فوراً</button>
+        </form>
+      `;
+      document.getElementById('m-bg').classList.add('open');
+    }
+
+    async function submitNewProd(e) {
+      e.preventDefault();
+      await window.FOX_COMMERCE_API.saveProduct({
+        name: document.getElementById('np-name').value.trim(),
+        category: document.getElementById('np-cat').value,
+        price: Number(document.getElementById('np-price').value),
+        old_price: Number(document.getElementById('np-old').value || 0),
+        stock: Number(document.getElementById('np-stock').value || 10),
+        sizes: document.getElementById('np-sizes').value.split(',').map(x => x.trim()).filter(Boolean),
+        image_url: document.getElementById('np-img').value.trim(),
+        desc: document.getElementById('np-desc').value.trim(),
+        badge: 'جديد', visual: 'hoodie', active: 1, sort_order: PRODUCTS.length + 1
+      });
+      closeM(); refreshAll();
+    }
+
+    function renderCoupons() {
+      document.getElementById('coupons-tb').innerHTML = COUPONS.map(c => `
+        <tr>
+          <td class="num"><strong>${esc(c.code)}</strong></td>
+          <td>${c.type === 'percent' ? 'نسبة %' : 'ثابت ج.م'}</td>
+          <td class="num">${c.value}</td>
+          <td><button type="button" class="btn btn-ghost" style="padding:4px 9px;font-size:12px;color:var(--danger);" onclick="delCp('${esc(c.code)}')">حذف</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function addCoupon(e) {
+      e.preventDefault();
+      const code = document.getElementById('cp-code').value.trim().toUpperCase();
+      const type = document.getElementById('cp-type').value;
+      const value = Number(document.getElementById('cp-val').value || 0);
+      await window.FOX_COMMERCE_API.saveCoupon({ code, type, value, active: 1, label: type === 'percent' ? `خصم ${value}%` : `خصم ${value} ج.م` });
+      document.getElementById('cp-code').value = '';
+      refreshAll();
+    }
+    async function delCp(code) { await window.FOX_COMMERCE_API.deleteCoupon(code); refreshAll(); }
+  </script>
+</body>
+</html>
